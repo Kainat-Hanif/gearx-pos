@@ -12,11 +12,6 @@ jobs:
   backend-tests:
     name: Backend - Integration tests (Jest + Supertest)
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mongo:8
-        ports:
-          - 27017:27017
     defaults:
       run:
         working-directory: Backend
@@ -28,7 +23,9 @@ jobs:
       - run: npm ci
       - run: npm test
         env:
-          TEST_MONGO_URI: mongodb://localhost:27017
+          # MongoDB Atlas connection string, saved as a GitHub secret.
+          # The tests always use the separate "GearX_POS_test" database.
+          TEST_MONGO_URI: ${{ secrets.TEST_MONGO_URI }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
