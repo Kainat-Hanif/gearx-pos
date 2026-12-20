@@ -1,0 +1,151 @@
+openapi: 3.0.3
+info:
+  title: GearX POS API
+  description: REST API of GearX POS (Zam Zam Autos bike spare parts point of sale). Data is stored in MongoDB.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api
+tags:
+  - name: Auth
+  - name: Inventory
+  - name: Sales
+  - name: Customers
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, example: admin }
+        password: { type: string, example: admin123 }
+        role: { type: string, enum: [Admin, Cashier], example: Admin }
+    Product:
+      type: object
+      required: [name, price]
+      properties:
+        name: { type: string, example: Brake Shoe CD70 }
+        sku: { type: string, example: BRK-SWAGGER-01 }
+        cost: { type: number, example: 300 }
+        price: { type: number, example: 450 }
+        stock: { type: integer, example: 20 }
+        category: { type: string, example: Brakes }
+    SaleItem:
+      type: object
+      properties:
+        product: { type: string, description: 'MongoDB id of the product' }
+        name: { type: string }
+        price: { type: number }
+        quantity: { type: integer }
+    Sale:
+      type: object
+      properties:
+        customerName: { type: string, example: Walk-in Customer }
+        paymentMethod: { type: string, enum: [Cash, Credit], example: Cash }
+        subtotal: { type: number, example: 4100 }
+        tax: { type: number, example: 738 }
+        grandTotal: { type: number, example: 4838 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SaleItem' }
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in as Admin or Cashier and get a JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { description: 'Login successful, returns token and user' }
+        '400': { description: 'Username or password missing', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Invalid username or password', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Account does not have the selected role' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the logged-in user from the token
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'Logged-in user' }
+        '401': { description: 'Missing, invalid or expired token' }
+  /inventory/products:
+    get:
+      tags: [Inventory]
+      summary: List all spare parts
+      responses:
+        '200': { description: 'List of products' }
+    post:
+      tags: [Inventory]
+      summary: Add a spare part
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Product' }
+      responses:
+        '201': { description: 'Product created' }
+        '400': { description: 'Validation error (e.g. name missing or duplicate SKU)' }
+  /inventory/products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Inventory]
+      summary: Update a spare part
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Product' }
+      responses:
+        '200': { description: 'Product updated' }
+        '400': { description: 'Invalid id or data' }
+        '404': { description: 'Product not found' }
+    delete:
+      tags: [Inventory]
+      summary: Delete a spare part
+      responses:
+        '200': { description: 'Product deleted' }
+        '404': { description: 'Product not found' }
+  /sales:
+    get:
+      tags: [Sales]
+      summary: List all sales (invoices)
+      responses:
+        '200': { description: 'List of sales' }
+    post:
+      tags: [Sales]
+      summary: Create a POS sale (reduces stock, records payment)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Sale' }
+      responses:
+        '201': { description: 'Sale created' }
+        '400': { description: 'Not enough stock, deleted product, or Credit sale without a customer' }
+  /sales/{id}:
+    delete:
+      tags: [Sales]
+      summary: Delete a sale and restore the stock
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 'Sale deleted and stock restored' }
+        '404': { description: 'Sale not found' }
+  /setup/customers:
+    get:
+      tags: [Customers]
+      summary: List customers (khata)
+      responses:
+        '200': { description: 'List of customers' }

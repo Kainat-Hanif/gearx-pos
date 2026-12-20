@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Plus, Minus, X, Calendar } from "lucide-react";
+import { calculateTotals } from "../../lib/billing";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -427,10 +428,7 @@ export default function POSPage() {
   };
 
   // Calculations
-  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const discount = 0;
-  const tax = Math.round(subtotal * 0.18); // 18% GST
-  const grandTotal = subtotal - discount + tax;
+  const { subtotal, discount, tax, grandTotal } = calculateTotals(cart); // 18% GST (lib/billing.ts)
 
   // Checkout: POST /api/sales -> creates Sale, SalesItems, PaymentHistory, CustomerLedger (if Credit) & deducts Product stock in MongoDB
   const handleCheckout = async () => {
